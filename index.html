@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4efe6">
+<title>Your Wallet</title>
+<style>
+  :root {
+    --bg: #f4efe6;
+    --card: #ffffff;
+    --ink: #1d1d1f;
+    --muted: #6b6b6b;
+    --accent: #d9482b;
+    --done: #9a9a9a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 17px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    padding: env(safe-area-inset-top) 16px calc(24px + env(safe-area-inset-bottom));
+  }
+  header { text-align: center; padding: 52px 0 12px; }
+  h1 { margin: 0; font-size: 28px; letter-spacing: -0.5px; }
+  .rules-btn {
+    position: fixed; top: calc(12px + env(safe-area-inset-top)); right: 12px; z-index: 10;
+    background: var(--ink); color: #fff; border: 0; border-radius: 999px;
+    padding: 8px 16px; font-family: inherit; font-size: 15px; font-weight: 600; line-height: 1; cursor: pointer;
+  }
+  dialog {
+    width: min(92vw, 480px); max-height: 85vh; overflow-y: auto;
+    border: 0; border-radius: 16px; padding: 20px 20px 16px;
+    color: var(--ink); background: #fff;
+  }
+  dialog::backdrop { background: rgba(0,0,0,.55); }
+  dialog h2 { margin: 0 0 8px; font-size: 22px; }
+  dialog ol { padding-left: 20px; margin: 0; }
+  dialog li { margin: 8px 0; }
+  .golden { background: #111; color: #fff; border-radius: 10px; padding: 12px; margin: 14px 0 0; }
+  .close-btn {
+    display: block; width: 100%; margin-top: 16px; padding: 12px;
+    border: 0; border-radius: 10px; background: var(--accent); color: #fff;
+    font-family: inherit; font-size: 17px; font-weight: 600; cursor: pointer;
+  }
+  .announce { margin: 8px 0 0; font-size: 18px; }
+  .sub { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+  .count { margin-top: 10px; font-weight: 600; color: var(--accent); }
+  main { max-width: 520px; margin: 0 auto; display: grid; gap: 12px; }
+
+  .mission {
+    display: flex; align-items: flex-start; gap: 14px;
+    background: var(--card);
+    border-radius: 14px;
+    padding: 16px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.08);
+  }
+  .mission.black { background: #111; color: #fff; }
+  .num { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; margin-bottom: 4px; }
+  .black .num { color: #aaa; }
+  .text { font-size: 17px; }
+
+  .mark {
+    flex: 0 0 32px; width: 32px; height: 32px; margin: 0; padding: 0;
+    border: 2px solid #bbb; border-radius: 8px; background: #fff;
+    display: grid; place-content: center; cursor: pointer;
+    font-family: inherit; font-size: 18px; font-weight: 700; line-height: 1; color: #fff;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .black .mark { border-color: #666; background: #222; }
+  .mark.success { background: #2e9e4f; border-color: #2e9e4f; }
+  .mark.fail { background: #d33a2c; border-color: #d33a2c; }
+  .mission.success { box-shadow: inset 0 0 0 2px #2e9e4f; }
+  .mission.fail { box-shadow: inset 0 0 0 2px #d33a2c; }
+  .mission.fail .text { text-decoration: line-through; opacity: .6; }
+
+  footer { max-width: 520px; margin: 20px auto 0; text-align: center; color: var(--muted); font-size: 13px; }
+  .warn { background: #fff3cd; color: #6b5300; border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-bottom: 12px; display: none; }
+</style>
+</head>
+<body>
+<button class="rules-btn" id="rulesBtn" type="button">Rules</button>
+
+<dialog id="rules">
+  <h2 tabindex="-1" autofocus style="outline:none">How to play</h2>
+  <ol>
+    <li>You have 5 secret missions plus the black card. Keep your wallet hidden from other players.</li>
+    <li>Each mission means tricking another player into doing something without them catching on.</li>
+    <li>When someone falls for it, shout <strong>"YOU GOT GOT!"</strong>, show them the mission, and tap its box <strong>once</strong> to turn it <span style="color:#2e9e4f;font-weight:700">green</span>.</li>
+    <li>If a player suspects you and calls out your mission before you pull it off, you have to admit it. Tap its box <strong>twice</strong> to turn it <span style="color:#d33a2c;font-weight:700">red</span>. That mission is failed.</li>
+    <li>Tapped by mistake? A third tap clears the box.</li>
+    <li>The game never pauses. It keeps running in the background, whatever else you're doing.</li>
+    <li>Whoever has the <strong>most completed missions by the end of the night</strong> wins.</li>
+  </ol>
+  <p class="golden"><strong>Golden rule:</strong> if anyone says "Guess what?", never respond with "What?"</p>
+  <button class="close-btn" id="closeRules" type="button">Got it</button>
+</dialog>
+
+<header>
+  <h1>Your Wallet</h1>
+  <p class="announce">Complete a mission? Shout <strong>"YOU GOT GOT!"</strong></p>
+  <div class="count" id="count"></div>
+</header>
+
+<main>
+  <div class="warn" id="warn">This browser isn't saving data (private mode?). Your missions will change if you reload. Open the link in a normal Safari or Chrome tab.</div>
+  <div id="list"></div>
+</main>
+
+
+<script>
+// ================= EDIT YOUR MISSIONS HERE =================
+// Never delete or renumber an id once a game is running; just add new ones at the end.
+const MISSIONS = [
+  { id: "m1", text: "Get a player to hand you their phone." },
+  { id: "m2", text: "Get a player to say the word \"pickle.\"" },
+  { id: "m3", text: "Get a player to take a selfie with you." },
+  { id: "m4", text: "Get a player to tell you the time." },
+  { id: "m5", text: "Get a player to high-five you twice." },
+  { id: "m6", text: "Get a player to sing any line from a song." },
+  { id: "m7", text: "Get a player to pour you a drink." },
+  { id: "m8", text: "Get a player to spell their last name out loud." },
+  { id: "m9", text: "Get a player to stand on one foot." },
+  { id: "m10", text: "Get a player to read a label out loud." },
+  { id: "m11", text: "Get a player to name their favorite movie." },
+  { id: "m12", text: "Get a player to hold something of yours for a full minute." },
+  { id: "m13", text: "Get a player to swap seats with you." },
+  { id: "m14", text: "Get a player to do an impression of someone." },
+  { id: "m15", text: "Get a player to count backward from five out loud." },
+  { id: "m16", text: "Get a player to put on something that belongs to you." },
+  { id: "m17", text: "Get a player to show you a photo on their phone." },
+  { id: "m18", text: "Get a player to name three fruits in a row." },
+  { id: "m19", text: "Get a player to thumb-wrestle you." },
+  { id: "m20", text: "Get a player to make a bet with you." },
+  { id: "m21", text: "Get a player to touch their own ear." },
+  { id: "m22", text: "Get a player to rate something out of ten." },
+  { id: "m23", text: "Get a player to write their name on something." },
+  { id: "m24", text: "Get a player to hum a tune." },
+  { id: "m25", text: "Get a player to open a door for you." },
+  { id: "m26", text: "Get a player to flip a coin." },
+  { id: "m27", text: "Get a player to tell you a joke." },
+  { id: "m28", text: "Get a player to shake your hand." },
+  { id: "m29", text: "Get a player to guess your age." },
+  { id: "m30", text: "Get a player to take off their shoes." },
+  { id: "m31", text: "Get a player to do a push-up." },
+  { id: "m32", text: "Get a player to name a U.S. state." },
+  { id: "m33", text: "Get a player to compliment your outfit." },
+  { id: "m34", text: "Get a player to sniff something you hand them." },
+  { id: "m35", text: "Get a player to taste something you offer them." },
+  { id: "m36", text: "Get a player to say \"I agree.\"" },
+  { id: "m37", text: "Get a player to wink at you." },
+  { id: "m38", text: "Get a player to draw something for you." },
+  { id: "m39", text: "Get a player to fold a piece of paper in half." },
+  { id: "m40", text: "Get a player to put both hands on their head." },
+  { id: "m41", text: "Get a player to point at the ceiling." },
+  { id: "m42", text: "Get a player to say \"absolutely.\"" },
+  { id: "m43", text: "Get a player to tell you what they had for breakfast." },
+  { id: "m44", text: "Get a player to look something up on their phone for you." },
+  { id: "m45", text: "Get a player to send you a text." },
+  { id: "m46", text: "Get a player to call you on the phone." },
+  { id: "m47", text: "Get a player to fist-bump you." },
+  { id: "m48", text: "Get a player to clap three times." },
+  { id: "m49", text: "Get a player to whistle." },
+  { id: "m50", text: "Get a player to yawn." },
+  { id: "m51", text: "Get a player to tell you today's date." },
+  { id: "m52", text: "Get a player to look under a table." },
+  { id: "m53", text: "Get a player to open a cabinet or drawer for you." },
+  { id: "m54", text: "Get a player to hand you a napkin or tissue." },
+  { id: "m55", text: "Get a player to pass you the salt." },
+  { id: "m56", text: "Get a player to take a photo of something for you." },
+  { id: "m57", text: "Get a player to say your full name." },
+  { id: "m58", text: "Get a player to repeat a word back to you." },
+  { id: "m59", text: "Get a player to say \"bless you.\"" },
+  { id: "m60", text: "Get a player to laugh at something you say." },
+  { id: "m61", text: "Get a player to stretch their arms above their head." },
+  { id: "m62", text: "Get a player to arm-wrestle you." },
+  { id: "m63", text: "Get a player to play rock-paper-scissors with you." },
+  { id: "m64", text: "Get a player to tie a knot in something." },
+  { id: "m65", text: "Get a player to sit on the floor." },
+  { id: "m66", text: "Get a player to say the word \"spaghetti.\"" },
+  { id: "m67", text: "Get a player to name a dog breed." },
+  { id: "m68", text: "Get a player to tell you their middle name." },
+  { id: "m69", text: "Get a player to tell you where they were born." },
+  { id: "m70", text: "Get a player to recommend a TV show to you." },
+  { id: "m71", text: "Get a player to give you directions somewhere." },
+  { id: "m72", text: "Get a player to smell your drink." },
+  { id: "m73", text: "Get a player to hand you a coin." },
+  { id: "m74", text: "Get a player to show you something from their pocket." },
+  { id: "m75", text: "Get a player to feel whether something is warm." },
+  { id: "m76", text: "Get a player to balance something on their head." },
+  { id: "m77", text: "Get a player to toss something to you." },
+  { id: "m78", text: "Get a player to stack three objects." },
+  { id: "m79", text: "Get a player to throw something away for you." },
+  { id: "m80", text: "Get a player to say \"cheers\" and clink glasses with you." },
+  { id: "m81", text: "Get a player to tell you a secret." },
+  { id: "m82", text: "Get a player to say \"no way.\"" },
+  { id: "m83", text: "Get a player to do a dance move." },
+  { id: "m84", text: "Get a player to raise their hand." },
+  { id: "m85", text: "Get a player to switch the hand they're holding something with." },
+  { id: "m86", text: "Get a player to take a sip of their drink right after you do." },
+  { id: "m87", text: "Get a player to say the name of a celebrity." },
+  { id: "m88", text: "Get a player to sign something for you." },
+  { id: "m89", text: "Get a player to read your palm." },
+  { id: "m90", text: "Get a player to guess a number you're thinking of." },
+  { id: "m91", text: "Get a player to name the capital of a country." },
+  { id: "m92", text: "Get a player to unlock their phone in front of you." },
+  { id: "m93", text: "Get a player to move a chair." },
+  { id: "m94", text: "Get a player to turn a light on or off." },
+  { id: "m95", text: "Get a player to fix your collar or hair." },
+  { id: "m96", text: "Get a player to tell you about their weekend." },
+  { id: "m97", text: "Get a player to start a sentence with \"Honestly.\"" },
+  { id: "m98", text: "Get a player to correct something you said." },
+  { id: "m99", text: "Get a player to ask you \"Are you okay?\"" },
+  { id: "m100", text: "Get a player to say goodbye to you." }
+];
+
+// The black card: everyone gets this same one.
+const BLACK_MISSION = { id: "black", text: "Say \"Guess what?\" to a player and get them to reply \"What?\"" };
+
+const HAND_SIZE = 5;
+// ===========================================================
+
+const KEY = "wallet-v1";
+
+function storageOK() {
+  try { localStorage.setItem("__t", "1"); localStorage.removeItem("__t"); return true; }
+  catch (e) { return false; }
+}
+const canSave = storageOK();
+
+function load() {
+  if (!canSave) return null;
+  try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; }
+}
+function save(state) {
+  if (!canSave) return;
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+}
+
+function randInt(n) {
+  const a = new Uint32Array(1);
+  crypto.getRandomValues(a);
+  return a[0] % n;
+}
+
+function deal() {
+  const deck = MISSIONS.map(m => m.id);
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = randInt(i + 1);
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return { ids: deck.slice(0, HAND_SIZE), done: {} };
+}
+
+const byId = Object.fromEntries(MISSIONS.map(m => [m.id, m]));
+let state = load();
+// Deal a new wallet only if nothing is saved, or the saved one is unreadable.
+if (!state || !Array.isArray(state.ids) || state.ids.length !== HAND_SIZE ||
+    !state.ids.every(id => byId[id])) {
+  state = deal();
+  save(state);
+}
+state.done = state.done || {};
+for (const k in state.done) if (state.done[k] === true) state.done[k] = "success";
+
+function render() {
+  const list = document.getElementById("list");
+  list.innerHTML = "";
+  const hand = [...state.ids.map(id => byId[id]), BLACK_MISSION];
+
+  hand.forEach((m, i) => {
+    const isBlack = m.id === BLACK_MISSION.id;
+    const status = state.done[m.id] || "";
+    const card = document.createElement("div");
+    card.className = "mission" + (isBlack ? " black" : "") + (status ? " " + status : "");
+
+    const box = document.createElement("button");
+    box.type = "button";
+    box.className = "mark" + (status ? " " + status : "");
+    box.textContent = status === "success" ? "\u2713" : status === "fail" ? "\u2715" : "";
+    box.setAttribute("aria-label", "Mission status: " + (status || "not done"));
+    box.addEventListener("click", () => {
+      const next = { "": "success", success: "fail", fail: "" }[status];
+      if (next) state.done[m.id] = next; else delete state.done[m.id];
+      save(state);
+      render();
+    });
+
+    const body = document.createElement("div");
+    const num = document.createElement("div");
+    num.className = "num";
+    num.textContent = isBlack ? "Everyone's mission" : "Mission " + (i + 1);
+    const text = document.createElement("div");
+    text.className = "text";
+    text.textContent = m.text;
+    body.append(num, text);
+
+    card.append(box, body);
+    list.append(card);
+  });
+
+  const wins = hand.filter(m => state.done[m.id] === "success").length;
+  const fails = hand.filter(m => state.done[m.id] === "fail").length;
+  document.getElementById("count").innerHTML =
+    '<span style="color:#2e9e4f">' + wins + ' completed</span> &middot; <span style="color:#d33a2c">' + fails + ' failed</span>';
+}
+
+if (!canSave) document.getElementById("warn").style.display = "block";
+render();
+
+const rules = document.getElementById("rules");
+document.getElementById("rulesBtn").addEventListener("click", () => { rules.showModal(); rules.scrollTop = 0; });
+document.getElementById("closeRules").addEventListener("click", () => rules.close());
+rules.addEventListener("click", e => { if (e.target === rules) rules.close(); });
+</script>
+</body>
+</html>
